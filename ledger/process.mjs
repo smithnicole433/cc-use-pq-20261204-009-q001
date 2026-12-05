@@ -2,6 +2,7 @@ import { id, requireValue, time } from '../lib/shape.mjs';
 import { initializeRegistry } from '../domain/asset/sites.mjs';
 import { gatewayRegister } from '../domain/asset/keys.mjs';
 import { decideInstallation, proposeInstallation, proveInstallation } from '../domain/asset/installations.mjs';
+import { confirmTransfer, proposeTransfer } from '../domain/asset/transfer.mjs';
 import { closeCalibration, closeGateway, closeInstallation } from '../domain/asset/incidents.mjs';
 import { registerCalibration } from '../domain/quality/calibration.mjs';
 import { reconcileExpired } from '../domain/transport/reconcile.mjs';
@@ -14,6 +15,7 @@ const handlers = new Map([
   ['register-gateway', gatewayRegister], ['withdraw-gateway', closeGateway],
   ['propose-installation', proposeInstallation], ['prove-installation', proveInstallation],
   ['decide-installation', decideInstallation], ['close-installation', closeInstallation],
+  ['propose-transfer', proposeTransfer], ['confirm-transfer', confirmTransfer],
   ['register-calibration', registerCalibration], ['withdraw-calibration', closeCalibration],
   ['receive', receiveBatch], ['reconcile-expired', reconcileExpired], ['investigate-gap', recordInvestigation], ['close-gap', closeInvestigation],
   ['draft-bulletin', draftBulletin], ['review-bulletin', reviewBulletin], ['publish-bulletin', publishBulletin],
@@ -32,7 +34,7 @@ export function processEvent(state, entry) {
     const registry = initializeRegistry(material, actor);
     return {
       state: { now, registry, gateways: {}, instruments: {}, proposals: {}, installations: {},
-        frames: {}, calibrations: {}, batches: {}, investigations: {}, bulletins: {}, receipts: {} },
+        frames: {}, calibrations: {}, batches: {}, investigations: {}, bulletins: {}, receipts: {}, transfers: {} },
       result: { name: registry.name, sites: Object.keys(registry.sites).sort(), status: 'ready' },
     };
   }

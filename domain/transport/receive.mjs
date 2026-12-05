@@ -1,8 +1,9 @@
 import { checkEnvelope } from '../../lib/proof.mjs';
 import { array, hash, id, integer, object, own, requireValue, time } from '../../lib/shape.mjs';
-import { activeInstallation } from '../asset/installations.mjs';
+import { installationOf, instrumentOf } from '../asset/installations.mjs';
 import { usableGateway } from '../asset/keys.mjs';
 import { siteOf, staff } from '../asset/sites.mjs';
+import { transferFor } from '../asset/transfer.mjs';
 import { assessReading } from '../quality/calibration.mjs';
 
 const gapLimit = 24;
@@ -19,13 +20,26 @@ function decodeFrame(raw) {
     observed: time(body.observed), value: integer(body.value, -200000, 200000) };
 }
 
+function admission(state, install, now) {
+  const current = install.closure === null && install.starts <= now && now < install.ends &&
+    instrumentOf(state, install.instrument).latest === install.id;
+  if (current) return { cutover: transferFor(state, install.id)?.cutover ?? null, inventoryBy: null };
+  const closure = install.closure;
+  requireValue(closure?.mode === 'transfer' && now <= closure.inventoryBy,
+    'installation_inactive', '安装已经结束、尚未生效或已交割');
+  return { cutover: closure.cutover, inventoryBy: closure.inventoryBy };
+}
+
 function checkNew(state, candidate, gateway, sent, now, site) {
-  const install = activeInstallation(state, candidate.installation, now);
+  const install = installationOf(state, candidate.installation);
   const { raw, body, observed } = candidate;
   requireValue(install.instrument === body.instrument && install.site === body.site && body.site === site.id &&
     install.channel === body.channel && body.gateway === gateway.id, 'observation_binding', '观测未指向原安装与采集柜');
-  requireValue(install.starts <= observed && observed <= sent && now - observed <= site.maxDelay,
-    'observed_time', '观测时间和有效接收窗口不符');
+  const rule = admission(state, install, now);
+  requireValue(install.starts <= observed && observed <= sent &&
+    (rule.cutover === null || observed < rule.cutover) &&
+    (rule.inventoryBy === null ? now - observed <= site.maxDelay : now <= rule.inventoryBy),
+  'observed_time', '观测时间和有效接收窗口不符');
   usableGateway(state, gateway.id, site.id, observed);
   checkEnvelope(raw, 'reading', install.id, install.pub);
   requireValue(candidate.position <= install.head + gapLimit, 'observation_gap', '序号超出可暂存的间断范围');

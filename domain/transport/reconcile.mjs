@@ -4,6 +4,9 @@ import { quarantinePending } from './receive.mjs';
 import { missingPositions } from './retention.mjs';
 
 function reasonFor(install, now) {
+  if (install.closure?.mode === 'transfer') {
+    return now > install.closure.inventoryBy ? 'transfer-inventory-elapsed' : null;
+  }
   if (install.closure) return 'installation-closed';
   if (now >= install.ends) return 'installation-elapsed';
   return null;

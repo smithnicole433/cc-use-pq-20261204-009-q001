@@ -80,10 +80,16 @@ export function decideInstallation(state, actor, raw, ctx) {
   requireValue(row.evidence && actor !== row.issuer, 'enrollment_review', '正式安装需要证明及独立验收');
   const current = own(state.instruments, row.instrument);
   requireValue((current?.latest ?? null) === row.prior, 'prior_installation', '申请所依据的安装已改变');
+  let transfer = null;
   if (current) {
     const previous = installationOf(state, current.latest);
     requireValue(previous.closure !== null || previous.ends <= ctx.now,
       'installation_overlap', '原安装仍在担当有效上报');
+    if (previous.closure?.mode === 'transfer') {
+      transfer = own(state.transfers, previous.closure.transfer);
+      requireValue(transfer?.effective && !transfer.successor && row.site === transfer.to,
+        'transfer_order', '移站交割未生效或新点位与交割单不符');
+    }
   }
   requireValue(!Object.values(state.instruments).some((item) => item.serial === row.serial && item.id !== row.instrument),
     'serial_used', '实物序列号已绑定其他仪器');
@@ -92,6 +98,10 @@ export function decideInstallation(state, actor, raw, ctx) {
     pub: row.pub, fingerprint: row.fingerprint, site: row.site, channel: row.channel, generation,
     starts: Math.max(row.starts, ctx.now), ends: row.ends, inspector: actor, registered: ctx.now,
     closure: null, calibrations: [], head: 0, highestObservation: null };
+  if (transfer) {
+    requireValue(installation.starts >= transfer.cutover, 'transfer_cutover', '新安装生效时刻不得早于现场切离');
+    transfer.successor = installation.id;
+  }
   state.installations[installation.id] = installation;
   state.instruments[row.instrument] = { id: row.instrument, name: row.name, serial: row.serial, channel: row.channel,
     fingerprint: row.fingerprint, generation, latest: installation.id };
@@ -113,7 +123,7 @@ export function markInstallation(state, actor, raw, ctx) {
   const entry = installationOf(state, raw.installation);
   staff(state, actor, 'inspector', entry.site);
   const mode = choice(raw.mode, ['retire', 'suspect']);
-  requireValue(!entry.closure || (entry.closure.mode === 'retire' && mode === 'suspect'),
+  requireValue(!entry.closure || (entry.closure.mode !== 'suspect' && mode === 'suspect'),
     'closed_installation', '安装已处于同等或更高限制状态');
   const former = entry.closure;
   entry.closure = { mode, at: ctx.now, reason: note(raw.reason), actor, prior: former };

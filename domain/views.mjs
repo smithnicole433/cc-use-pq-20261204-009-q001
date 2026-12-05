@@ -4,6 +4,7 @@ import { historyOfInstrument, installationProof } from './asset/custody.mjs';
 import { applications, gateways } from './asset/register-view.mjs';
 import { keyOf } from './asset/keys.mjs';
 import { siteOf, staff } from './asset/sites.mjs';
+import { transferDetail, transferList } from './asset/transfer.mjs';
 import { bulletinOf, bulletinStatus, eligibleFrame, packetOf } from './bulletin/desk.mjs';
 import { reportPair } from './bulletin/continuity.mjs';
 import { receiptCheck } from './bulletin/receipts.mjs';
@@ -53,7 +54,7 @@ function readingView(state, actor, args) {
 function gapView(state, actor, args) {
   object(args, ['installation'], ['limit']);
   const install = installationOf(state, args.installation);
-  staff(state, actor, ['inspector', 'receiver', 'auditor'], install.site);
+  staff(state, actor, ['inspector', 'receiver', 'publisher', 'auditor'], install.site);
   const limit = integer(args.limit ?? 12, 1, 24);
   const investigations = Object.values(state.investigations).filter((row) => row.installation === install.id)
     .sort((a, b) => a.at - b.at);
@@ -123,6 +124,7 @@ function receiptView(state, actor, args) {
 const views = new Map([
   ['applications', applications], ['gateways', gateways], ['custody', historyOfInstrument], ['installation-proof', installationProof], ['backlog', viewerQueue],
   ['site', stationView], ['installation', installationView], ['readings', readingView], ['gaps', gapView],
+  ['transfers', transferList], ['transfer', transferDetail],
   ['batch-proof', attestBatch], ['compare', reportPair], ['batch', batchView], ['bulletin', bulletinView], ['packet', packetView], ['verify', checkPacket],
   ['frame-proof', readingProof], ['impact', incidentImpact], ['receipts', receiptView], ['verify-receipt', receiptCheck],
 ]);

@@ -37,9 +37,13 @@ export function closeInvestigation(state, actor, raw, ctx) {
   staff(state, actor, ['inspector', 'auditor'], install.site);
   requireValue(actor !== entry.actor, 'gap_close', '需要独立结案人');
   const pending = Object.values(state.frames[install.id]).some((row) => row.phase === 'pending');
-  requireValue(install.head >= entry.to || install.closure || (ctx.now >= install.ends && !pending),
+  const transfer = install.closure?.mode === 'transfer' ? install.closure : null;
+  const settled = install.closure !== null && transfer === null;
+  const drained = transfer !== null && ctx.now > transfer.inventoryBy;
+  requireValue(install.head >= entry.to || settled || drained || (ctx.now >= install.ends && !pending),
     'gap_close', '未覆盖断点或安装收尾未完成');
-  const disposition = install.head >= entry.to ? 'received' : install.closure ? 'installation-closed' : 'installation-elapsed';
+  const disposition = install.head >= entry.to ? 'received' :
+    settled ? 'installation-closed' : drained ? 'transfer-inventory-elapsed' : 'installation-elapsed';
   entry.closed = { actor, at: ctx.now, note: note(raw.note), disposition };
   return { id: entry.id, disposition: entry.closed.disposition };
 }

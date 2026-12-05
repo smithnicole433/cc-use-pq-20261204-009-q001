@@ -17,6 +17,7 @@ export function registry() {
         .map((id) => ({ id, role: id, sites: ['pool', 'inlet'] })),
       { id: 'inlet-inspector', role: 'inspector', sites: ['inlet'] },
       { id: 'inlet-audit', role: 'auditor', sites: ['inlet'] },
+      { id: 'pool-inspector', role: 'inspector', sites: ['pool'] },
     ],
   };
 }
@@ -72,6 +73,11 @@ export function delivery(key, cabinet, seconds, frames, details = {}) {
 export function brief(options = {}) {
   return { kind: 'draft-bulletin', site: 'pool', starts: at(8), ends: at(24), readings: [],
     mode: 'partial', predecessor: null, note: '核验合成观测', ...options };
+}
+
+export function moveOrder(installation, options = {}) {
+  return { kind: 'propose-transfer', installation, site: 'inlet', cutover: at(30), inventoryBy: at(120),
+    note: '合成移站交割', ...options };
 }
 
 export const ref = (inst, position) => ({ installation: inst.installation, position });

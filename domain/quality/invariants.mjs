@@ -1,4 +1,5 @@
 import { checkInstallation } from '../asset/custody.mjs';
+import { installationOf } from '../asset/installations.mjs';
 import { auditAll, staff } from '../asset/sites.mjs';
 import { bulletinStatus, eligibleFrame, packetOf } from '../bulletin/desk.mjs';
 import { checkPacket, verifyFrame } from '../bulletin/verify.mjs';
@@ -64,10 +65,42 @@ function verifyPublications(state, actor, problems) {
   }
 }
 
+function verifyTransfers(state, problems) {
+  for (const transfer of Object.values(state.transfers)) {
+    noteProblem(problems, 'transfer', transfer.id, () => {
+      const install = installationOf(state, transfer.installation);
+      requireValue(install.instrument === transfer.instrument && install.site === transfer.from &&
+        transfer.from !== transfer.to && transfer.cutover < transfer.inventoryBy,
+      'transfer_binding', '移站交割单与原安装不符');
+      for (const row of Object.values(state.frames[install.id])) {
+        requireValue(row.observed < transfer.cutover, 'transfer_attribution', '原安装观测越过现场切离时刻');
+      }
+      if (transfer.effective) {
+        requireValue(transfer.release && transfer.acceptance && transfer.release.actor !== transfer.acceptance.actor,
+          'transfer_confirm', '生效移站缺少两站独立确认');
+        let closure = install.closure;
+        while (closure && closure.mode !== 'transfer') closure = closure.prior ?? null;
+        requireValue(closure?.transfer === transfer.id && closure.cutover === transfer.cutover &&
+          closure.inventoryBy === transfer.inventoryBy, 'transfer_closure', '原安装交割状态与移站交割单不符');
+      }
+      if (transfer.successor) {
+        const next = installationOf(state, transfer.successor);
+        requireValue(next.instrument === transfer.instrument && next.site === transfer.to &&
+          next.starts >= transfer.cutover && state.instruments[transfer.instrument]?.latest === next.id,
+        'transfer_successor', '新安装与移站交割单不符');
+        for (const row of Object.values(state.frames[next.id])) {
+          requireValue(row.observed >= transfer.cutover, 'transfer_attribution', '新安装观测早于现场切离时刻');
+        }
+      }
+    });
+  }
+}
+
 export function verifyState(state, actor) {
   auditAll(state, actor);
   const problems = [];
   for (const install of Object.values(state.installations)) verifyInstall(state, install, problems);
+  verifyTransfers(state, problems);
   verifyPublications(state, actor, problems);
   return { status: problems.length ? 'inconsistent' : 'consistent', problems,
     installations: Object.keys(state.installations).length, bulletins: Object.keys(state.bulletins).length };
